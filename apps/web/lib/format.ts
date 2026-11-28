@@ -2,24 +2,33 @@ const MONTHS = ["январь", "февраль", "март", "апрель", "�
 const MONTHS_SHORT = ["ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"];
 export const WEEKDAYS = ["Жекшемби", "Дүйшөмбү", "Шейшемби", "Шаршемби", "Бейшемби", "Жума", "Ишемби"];
 
+/** Dates are always shown in the app's time zone, also when rendered on a UTC server (Vercel). */
+export const TZ = process.env.NEXT_PUBLIC_TZ ?? "Asia/Bishkek";
+const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+function zoned(d: Date) {
+  const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
+  const y = Number(p.year), m = Number(p.month), day = Number(p.day);
+  return { y, m, day, time: `${p.hour}:${p.minute}`, dayNum: Date.UTC(y, m - 1, day) / 86_400_000, weekday: new Date(Date.UTC(y, m - 1, day)).getUTCDay() };
+}
+
 export function longDate(d = new Date()) {
-  return `${WEEKDAYS[d.getDay()]} · ${d.getDate()} ${MONTHS[d.getMonth()]}`.toUpperCase();
+  const z = zoned(d);
+  return `${WEEKDAYS[z.weekday]} · ${z.day} ${MONTHS[z.m - 1]}`.toUpperCase();
 }
 
 function dayDiff(d: Date, now = new Date()) {
-  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.round((a - b) / 86_400_000);
+  return zoned(d).dayNum - zoned(now).dayNum;
 }
 
 export function whenLabel(iso: string) {
   const d = new Date(iso);
   const diff = dayDiff(d);
-  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  if (diff === 0) return `БҮГҮН · ${time}`;
-  if (diff === 1) return `ЭРТЕҢ · ${time}`;
+  const z = zoned(d);
+  if (diff === 0) return `БҮГҮН · ${z.time}`;
+  if (diff === 1) return `ЭРТЕҢ · ${z.time}`;
   if (diff === -1) return "КЕЧЭЭ";
-  return `${d.getDate()}-${MONTHS_SHORT[d.getMonth()]}`;
+  return `${z.day}-${MONTHS_SHORT[z.m - 1]}`;
 }
 
 export function ago(iso: string | null) {
