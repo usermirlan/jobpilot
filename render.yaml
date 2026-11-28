@@ -1,0 +1,29 @@
+# Render Blueprint: API only. The web app is deployed on Vercel, the database lives on Neon.
+services:
+  - type: web
+    name: jobpilot-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build -w apps/api
+    startCommand: npm run start -w apps/api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL # Neon connection string (…?sslmode=require)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WEB_ORIGIN # your Vercel URL, e.g. https://jobpilot.vercel.app
+        sync: false
+      - key: DEMO_SEED
+        value: "true"
+      - key: LLM_API_KEY # optional: Groq / OpenAI key. Empty = offline mode
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: TELEGRAM_BOT_TOKEN # optional: token from @BotFather
+        sync: false
