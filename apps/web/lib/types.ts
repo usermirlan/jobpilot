@@ -19,7 +19,7 @@ export type Overview = {
   upcoming: { id: string; company: string; role: string; stage: Stage; at: string; label: string | null }[];
   followUps: { id: string; company: string; role: string; days: number }[];
 };
-export type Me = { id: string; email: string; name: string; weeklyGoal: number; remindDaily: boolean; telegramLinked: boolean };
+export type Me = { id: string; email: string; name: string; weeklyGoal: number; remindDaily: boolean; telegramLinked: boolean; lang: "ky" | "ru" | "en" };
 export type Feedback = { score: number; good: string[]; improve: string[]; sample?: string };
 export type Question = {
   id: string; applicationId: string; kind: "tech" | "behavioral" | "company"; topic: string; question: string; hint: string;
@@ -27,11 +27,7 @@ export type Question = {
 };
 export type TgStatus = { enabled: boolean; botUsername: string | null; linked: boolean };
 
-export const STAGE_META: Record<Stage, { label: string; color: string }> = {
-  saved: { label: "Сакталган", color: "#9aa1b2" },
-  applied: { label: "Жөнөтүлдү", color: "#60a5fa" },
-  interview: { label: "Маек", color: "#ffb547" },
-  test: { label: "Тест", color: "#a78bfa" },
-  offer: { label: "Офер", color: "#4ade80" },
-  rejected: { label: "Баш тартуу", color: "#f87171" },
+/** Stage colors; labels come from the dictionary (d.stage). */
+export const STAGE_COLOR: Record<Stage, string> = {
+  saved: "#9aa1b2", applied: "#60a5fa", interview: "#ffb547", test: "#a78bfa", offer: "#4ade80", rejected: "#f87171",
 };

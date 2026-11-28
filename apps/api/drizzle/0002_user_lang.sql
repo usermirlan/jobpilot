@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "lang" varchar(2) DEFAULT 'ky' NOT NULL;

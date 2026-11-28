@@ -1,9 +1,13 @@
 import { notFound } from "next/navigation";
 import { InterviewPrep } from "@/components/InterviewPrep";
+import { getDict } from "@/lib/lang-server";
 import { api, API_URL } from "@/lib/server";
 import type { AppFull, Question } from "@/lib/types";
 
-export const metadata = { title: "Маекке даярдануу" };
+export async function generateMetadata() {
+  const { d } = await getDict();
+  return { title: d.meta.interview };
+}
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

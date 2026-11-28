@@ -3,11 +3,47 @@ import { ConfigService } from "@nestjs/config";
 import { randomBytes } from "crypto";
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { DB, Db } from "../db/db.module";
-import { applications, STAGES, users } from "../db/schema";
+import { applications, users } from "../db/schema";
 
-const STAGE_KY: Record<(typeof STAGES)[number], string> = {
-  saved: "Сакталган", applied: "Жөнөтүлдү", interview: "Маек", test: "Тест", offer: "Офер", rejected: "Баш тартуу",
+type Lang = "ky" | "ru" | "en";
+const T = {
+  ky: {
+    stage: { saved: "Сакталган", applied: "Жөнөтүлдү", interview: "Маек", test: "Тест", offer: "Офер", rejected: "Баш тартуу" },
+    linked: (n: string) => `✅ Салам, <b>${n}</b>! JobPilot туташты.\n\nМаек, тест жана башка кадамдардан 2 саат мурун эскертем, ар күнү эртең менен кыскача план жиберем.\n\n/today — бүгүнкү план\n/stop — эскертүүлөрдү өчүрүү`,
+    stopped: "Эскертүүлөр өчүрүлдү. Кайра туташтыруу үчүн сайттагы жөндөөлөрдү колдонуңуз.",
+    help: "Буйруктар: /today — бүгүнкү план, /stop — эскертүүлөрдү өчүрүү",
+    morning: (n: string) => `☀️ <b>Кутман таң, ${n}!</b>`,
+    next2: "<b>Жакынкы 2 күн:</b>", none2: "Жакынкы 2 күндө пландалган кадам жок.", today: "бүгүн", tomorrow: "эртең",
+    stale: (x: string) => `<b>Жооп күтүп жаткандар (7+ күн):</b> ${x}`, staleTip: "Кыска эскертүү кат жөнөтүп көрүңүз.",
+    open: "JobPilot'ту ачуу", left: (h: number, m: number) => (h ? `${h} саат${m ? ` ${m} мүн` : ""}` : `${m} мүнөт`), leftLabel: "калды",
+    openApp: "Арызды ачуу", prep: "Маекке даярдануу",
+  },
+  ru: {
+    stage: { saved: "Сохранено", applied: "Отправлено", interview: "Интервью", test: "Тестовое", offer: "Оффер", rejected: "Отказ" },
+    linked: (n: string) => `✅ Привет, <b>${n}</b>! JobPilot подключён.\n\nНапомню за 2 часа до интервью, тестовых и других шагов, а каждое утро пришлю короткий план.\n\n/today — план на сегодня\n/stop — отключить напоминания`,
+    stopped: "Напоминания отключены. Чтобы подключить снова, откройте настройки на сайте.",
+    help: "Команды: /today — план на сегодня, /stop — отключить напоминания",
+    morning: (n: string) => `☀️ <b>Доброе утро, ${n}!</b>`,
+    next2: "<b>Ближайшие 2 дня:</b>", none2: "На ближайшие 2 дня шагов не запланировано.", today: "сегодня", tomorrow: "завтра",
+    stale: (x: string) => `<b>Ждут ответа (7+ дней):</b> ${x}`, staleTip: "Попробуйте отправить короткое напоминание.",
+    open: "Открыть JobPilot", left: (h: number, m: number) => (h ? `${h} ч${m ? ` ${m} мин` : ""}` : `${m} мин`), leftLabel: "осталось",
+    openApp: "Открыть отклик", prep: "Подготовка к интервью",
+  },
+  en: {
+    stage: { saved: "Saved", applied: "Applied", interview: "Interview", test: "Test task", offer: "Offer", rejected: "Rejected" },
+    linked: (n: string) => `✅ Hi <b>${n}</b>! JobPilot is connected.\n\nI'll remind you 2 hours before interviews, test tasks and other steps, and send a short plan every morning.\n\n/today — today's plan\n/stop — turn reminders off`,
+    stopped: "Reminders are off. Use the settings on the website to connect again.",
+    help: "Commands: /today — today's plan, /stop — turn reminders off",
+    morning: (n: string) => `☀️ <b>Good morning, ${n}!</b>`,
+    next2: "<b>Next 2 days:</b>", none2: "Nothing planned for the next 2 days.", today: "today", tomorrow: "tomorrow",
+    stale: (x: string) => `<b>Waiting for a reply (7+ days):</b> ${x}`, staleTip: "Try sending a short follow-up.",
+    open: "Open JobPilot", left: (h: number, m: number) => (h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`), leftLabel: "left",
+    openApp: "Open application", prep: "Interview prep",
+  },
 };
+const tr = (lang: string | null | undefined) => T[(lang as Lang) in T ? (lang as Lang) : "ky"];
+const NOT_LINKED = "Бул чат JobPilot'ко туташкан эмес · Этот чат не подключён к JobPilot · This chat is not linked to JobPilot.\n\nЖөндөөлөр → Telegram · Настройки → Telegram · Settings → Telegram";
+const EXPIRED = "Шилтеме эскирген · Ссылка устарела · The link has expired.\n\nЖөндөөлөр → Telegram · Настройки → Telegram · Settings → Telegram";
 const HOUR = 3_600_000;
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 
@@ -106,18 +142,18 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     const [cmd, arg] = msg.text.trim().split(/\s+/, 2);
     if (cmd === "/start" && arg) {
       const user = await this.db.query.users.findFirst({ where: eq(users.telegramLinkCode, arg) });
-      if (!user) return this.send(chatId, "Шилтеме эскирип калган. JobPilot'тун жөндөөлөрүнөн жаңы шилтеме алыңыз.");
+      if (!user) return this.send(chatId, EXPIRED);
       await this.db.update(users).set({ telegramChatId: chatId, telegramLinkCode: null }).where(eq(users.id, user.id));
-      return this.send(chatId, `✅ Салам, <b>${esc(user.name)}</b>! JobPilot туташты.\n\nМаек, тест жана башка кадамдардан 2 саат мурун эскертем, ар күнү эртең менен кыскача план жиберем.\n\n/today — бүгүнкү план\n/stop — эскертүүлөрдү өчүрүү`);
+      return this.send(chatId, tr(user.lang).linked(esc(user.name)));
     }
     const user = await this.db.query.users.findFirst({ where: eq(users.telegramChatId, chatId) });
-    if (!user) return this.send(chatId, "Бул чат JobPilot аккаунтуна туташкан эмес. Сайттагы <b>Жөндөөлөр → Telegram</b> бөлүмүнөн туташтырыңыз.");
+    if (!user) return this.send(chatId, NOT_LINKED);
     if (cmd === "/stop") {
       await this.unlink(user.id);
-      return this.send(chatId, "Эскертүүлөр өчүрүлдү. Кайра туташтыруу үчүн сайттагы жөндөөлөрдү колдонуңуз.");
+      return this.send(chatId, tr(user.lang).stopped);
     }
-    if (cmd === "/today" || cmd === "/start") return this.send(chatId, await this.digestText(user.id, user.name, new Date()));
-    return this.send(chatId, "Буйруктар: /today — бүгүнкү план, /stop — эскертүүлөрдү өчүрүү");
+    if (cmd === "/today" || cmd === "/start") return this.send(chatId, await this.digestText(user.id, user.name, new Date(), user.lang));
+    return this.send(chatId, tr(user.lang).help);
   }
 
   // ---------- reminders ----------
@@ -128,7 +164,8 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     return new Date(d.getTime() + this.tzOffsetHours * HOUR).toISOString().slice(11, 16);
   }
 
-  async digestText(userId: string, name: string, now: Date) {
+  async digestText(userId: string, name: string, now: Date, lang?: string | null) {
+    const t = tr(lang);
     const soon = await this.db
       .select({ company: applications.company, role: applications.role, at: applications.nextActionAt, label: applications.nextActionLabel, stage: applications.stage })
       .from(applications)
@@ -138,18 +175,18 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
       .select({ company: applications.company, appliedAt: applications.appliedAt })
       .from(applications)
       .where(and(eq(applications.userId, userId), eq(applications.stage, "applied"), lte(applications.appliedAt, new Date(now.getTime() - 7 * 24 * HOUR))));
-    const lines = [`☀️ <b>Кутман таң, ${esc(name.split(" ")[0])}!</b>`];
+    const lines = [t.morning(esc(name.split(" ")[0]))];
     if (soon.length) {
-      lines.push("", "<b>Жакынкы 2 күн:</b>");
+      lines.push("", t.next2);
       for (const s of soon) {
-        const day = this.localDate(s.at!) === this.localDate(now) ? "бүгүн" : "эртең";
-        lines.push(`• ${day} ${this.localTime(s.at!)} — ${esc(s.label ?? STAGE_KY[s.stage])} · ${esc(s.company)}`);
+        const day = this.localDate(s.at!) === this.localDate(now) ? t.today : t.tomorrow;
+        lines.push(`• ${day} ${this.localTime(s.at!)} — ${esc(s.label ?? t.stage[s.stage])} · ${esc(s.company)}`);
       }
-    } else lines.push("", "Жакынкы 2 күндө пландалган кадам жок.");
+    } else lines.push("", t.none2);
     if (stale.length) {
-      lines.push("", `<b>Жооп күтүп жаткандар (7+ күн):</b> ${stale.map((s) => esc(s.company)).join(", ")}`, "Кыска эскертүү кат жөнөтүп көрүңүз.");
+      lines.push("", t.stale(stale.map((s) => esc(s.company)).join(", ")), t.staleTip);
     }
-    lines.push("", `<a href="${this.webUrl}">JobPilot'ту ачуу</a>`);
+    lines.push("", `<a href="${this.webUrl}">${t.open}</a>`);
     return lines.join("\n");
   }
 
@@ -157,7 +194,7 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
   async tick(now = new Date()) {
     let sent = 0;
     const due = await this.db
-      .select({ id: applications.id, company: applications.company, role: applications.role, at: applications.nextActionAt, label: applications.nextActionLabel, stage: applications.stage, chatId: users.telegramChatId })
+      .select({ id: applications.id, company: applications.company, role: applications.role, at: applications.nextActionAt, label: applications.nextActionLabel, stage: applications.stage, chatId: users.telegramChatId, lang: users.lang })
       .from(applications)
       .innerJoin(users, eq(users.id, applications.userId))
       .where(and(
@@ -168,9 +205,10 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
         isNull(applications.remindedAt),
       ));
     for (const d of due) {
+      const t = tr(d.lang);
       const mins = Math.max(1, Math.round((d.at!.getTime() - now.getTime()) / 60_000));
-      const left = mins >= 60 ? `${Math.floor(mins / 60)} саат ${mins % 60 ? `${mins % 60} мүн` : ""}`.trim() : `${mins} мүнөт`;
-      await this.send(d.chatId!, `⏰ <b>${left} калды:</b> ${esc(d.label ?? STAGE_KY[d.stage])}\n${esc(d.company)} · ${esc(d.role)}\n🕑 ${this.localTime(d.at!)}\n\n<a href="${this.webUrl}/applications/${d.id}">Арызды ачуу</a>${d.stage === "interview" ? ` · <a href="${this.webUrl}/applications/${d.id}/interview">Маекке даярдануу</a>` : ""}`);
+      const left = t.left(Math.floor(mins / 60), mins % 60);
+      await this.send(d.chatId!, `⏰ <b>${left} ${t.leftLabel}:</b> ${esc(d.label ?? t.stage[d.stage])}\n${esc(d.company)} · ${esc(d.role)}\n🕑 ${this.localTime(d.at!)}\n\n<a href="${this.webUrl}/applications/${d.id}">${t.openApp}</a>${d.stage === "interview" ? ` · <a href="${this.webUrl}/applications/${d.id}/interview">${t.prep}</a>` : ""}`);
       await this.db.update(applications).set({ remindedAt: now }).where(eq(applications.id, d.id));
       sent++;
     }
@@ -179,12 +217,12 @@ export class TelegramService implements OnModuleInit, OnApplicationShutdown {
     const today = this.localDate(now);
     if (localHour >= 9) {
       const recipients = await this.db
-        .select({ id: users.id, name: users.name, chatId: users.telegramChatId })
+        .select({ id: users.id, name: users.name, chatId: users.telegramChatId, lang: users.lang })
         .from(users)
         .where(and(isNotNull(users.telegramChatId), eq(users.remindDaily, true), or(isNull(users.digestSentOn), sql`${users.digestSentOn} <> ${today}`)));
       for (const u of recipients) {
         await this.db.update(users).set({ digestSentOn: today }).where(eq(users.id, u.id));
-        await this.send(u.chatId!, await this.digestText(u.id, u.name, now));
+        await this.send(u.chatId!, await this.digestText(u.id, u.name, now, u.lang));
         sent++;
       }
     }

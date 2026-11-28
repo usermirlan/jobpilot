@@ -21,7 +21,7 @@ class TelegramController {
   async test(@CurrentUser() u: AuthUser) {
     const user = await this.db.query.users.findFirst({ where: eq(users.id, u.id) });
     if (!this.tg.enabled || !user?.telegramChatId) return { ok: false };
-    await this.tg.send(user.telegramChatId, await this.tg.digestText(user.id, user.name, new Date()));
+    await this.tg.send(user.telegramChatId, await this.tg.digestText(user.id, user.name, new Date(), user.lang));
     return { ok: true };
   }
 }

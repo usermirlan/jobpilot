@@ -3,7 +3,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/client";
 import type { Me, TgStatus } from "@/lib/types";
+import { LANG_NAME, LANGS } from "@/lib/i18n";
+import { useI18n } from "./I18n";
 import { Check, Send } from "./icons";
+import { LangSwitcher } from "./LangSwitcher";
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -16,6 +19,8 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 export function Settings({ me: initialMe, tg: initialTg }: { me: Me; tg: TgStatus }) {
   const router = useRouter();
+  const { d } = useI18n();
+  const t = d.settings;
   const [me, setMe] = useState(initialMe);
   const [tg, setTg] = useState(initialTg);
   const [name, setName] = useState(initialMe.name);
@@ -47,7 +52,7 @@ export function Settings({ me: initialMe, tg: initialTg }: { me: Me; tg: TgStatu
     setErr(null);
     try {
       const r = await call<{ url: string | null }>("/telegram/link", "POST");
-      if (!r.url) return setErr("Боттун аты аныкталган жок. TELEGRAM_BOT_TOKEN туура экенин текшериңиз.");
+      if (!r.url) return setErr(t.noBot);
       setLink(r.url);
       setWaiting(true);
       window.open(r.url, "_blank", "noopener");
@@ -59,24 +64,29 @@ export function Settings({ me: initialMe, tg: initialTg }: { me: Me; tg: TgStatu
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <header className="flex flex-col gap-1.5">
-        <h1 className="rise text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl"><span className="grad-text">Жөндөөлөр</span></h1>
+        <h1 className="rise text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl"><span className="grad-text">{t.title}</span></h1>
         <p className="text-sm text-muted">{me.email}</p>
       </header>
       {err && <p role="alert" className="rounded-xl border border-rose/30 bg-rose/10 px-3 py-2.5 text-[13px] text-rose">{err}</p>}
 
       <section className="glass rise flex flex-col gap-4 rounded-[22px] p-5 sm:p-6" style={{ animationDelay: "60ms" }}>
-        <h2 className="text-[15px] font-semibold">Профиль</h2>
+        <h2 className="text-[15px] font-semibold">{t.profile}</h2>
         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); patch({ name }, "name"); }}>
-          <label className="flex flex-1 flex-col gap-1.5 text-[13px] font-semibold text-ink-2">Атыңыз<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={120} required className="field" /></label>
-          <button disabled={name.trim() === me.name} className="h-[46px] rounded-xl border border-line-2 px-5 text-[13px] font-semibold hover:border-amber/50 disabled:opacity-50">{saved === "name" ? "✓ Сакталды" : "Сактоо"}</button>
+          <label className="flex flex-1 flex-col gap-1.5 text-[13px] font-semibold text-ink-2">{t.name}<input value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={120} required className="field" /></label>
+          <button disabled={name.trim() === me.name} className="h-[46px] rounded-xl border border-line-2 px-5 text-[13px] font-semibold hover:border-amber/50 disabled:opacity-50">{saved === "name" ? t.saved : t.save}</button>
         </form>
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-ink-2">Апталык максат</span>
-            <span className="font-mono text-sm font-bold">{goal} арыз {saved === "goal" && <span className="text-mint">✓</span>}</span>
+            <span className="text-[13px] font-semibold text-ink-2">{t.goal}</span>
+            <span className="font-mono text-sm font-bold">{t.goalValue(goal)} {saved === "goal" && <span className="text-mint">✓</span>}</span>
           </div>
-          <input type="range" min={1} max={40} value={goal} onChange={(e) => setGoal(Number(e.target.value))} onPointerUp={() => goal !== me.weeklyGoal && patch({ weeklyGoal: goal }, "goal")} onKeyUp={() => goal !== me.weeklyGoal && patch({ weeklyGoal: goal }, "goal")} className="w-full accent-[#ff7a4d]" aria-label="Апталык максат" />
-          <span className="text-xs text-muted">Junior үчүн аптасына 10–15 сапаттуу арыз жакшы темп.</span>
+          <input type="range" min={1} max={40} value={goal} onChange={(e) => setGoal(Number(e.target.value))} onPointerUp={() => goal !== me.weeklyGoal && patch({ weeklyGoal: goal }, "goal")} onKeyUp={() => goal !== me.weeklyGoal && patch({ weeklyGoal: goal }, "goal")} className="w-full accent-[#ff7a4d]" aria-label={t.goalAria} />
+          <span className="text-xs text-muted">{t.goalHint}</span>
+        </div>
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
+          <span className="text-[13px] font-semibold text-ink-2">{t.language}</span>
+          <LangSwitcher className="h-11 max-w-xs" />
+          <span className="text-xs text-muted">{LANGS.map((l) => LANG_NAME[l]).join(" · ")} — {t.languageHint}</span>
         </div>
       </section>
 
@@ -85,37 +95,35 @@ export function Settings({ me: initialMe, tg: initialTg }: { me: Me; tg: TgStatu
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-xl bg-[#229ED9] text-white shadow-[0_8px_24px_rgba(34,158,217,.4)]"><Send size={20} /></span>
             <div className="flex flex-col">
-              <h2 className="text-[15px] font-semibold">Telegram эскертүүлөрү</h2>
-              <span className="text-[13px] text-muted">{tg.linked ? <span className="text-mint">● Туташкан{tg.botUsername ? ` · @${tg.botUsername}` : ""}</span> : tg.enabled ? "Туташа элек" : "Серверде бот жөндөлгөн эмес"}</span>
+              <h2 className="text-[15px] font-semibold">{t.tg}</h2>
+              <span className="text-[13px] text-muted">{tg.linked ? <span className="text-mint">{t.tgLinked}{tg.botUsername ? ` · @${tg.botUsername}` : ""}</span> : tg.enabled ? t.tgNot : t.tgOff}</span>
             </div>
           </div>
           <ul className="flex flex-col gap-1.5 text-[13px] text-ink-2">
-            <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-mint" /> Маек, тест жана башка кадамдардан 2 саат мурун эскертүү</li>
-            <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-mint" /> Ар күнү саат 9:00до кыскача план жана жооп күткөн компаниялар</li>
-            <li className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-mint" /> Ботто /today буйругу менен бүгүнкү план</li>
+            {t.tgPoints.map((p) => <li key={p} className="flex gap-2"><Check size={15} className="mt-0.5 shrink-0 text-mint" /> {p}</li>)}
           </ul>
           {!tg.enabled ? (
             <p className="rounded-xl border border-line-2 bg-panel px-3.5 py-3 text-[13px] leading-relaxed text-muted">
-              Иштетүү үчүн @BotFather'дан бот түзүп, анын токенин серверге <code className="font-mono text-ink-2">TELEGRAM_BOT_TOKEN</code> катары кошуңуз, анан API'ни кайра иштетиңиз.
+              {t.tgSetupA}<code className="font-mono text-ink-2">TELEGRAM_BOT_TOKEN</code>{t.tgSetupB}
             </p>
           ) : tg.linked ? (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel px-3.5 py-3">
-                <span className="text-[13px] font-semibold">Эртең мененки план (9:00)</span>
-                <Toggle on={me.remindDaily} onChange={(v) => patch({ remindDaily: v }, "daily")} label="Эртең мененки план" />
+                <span className="text-[13px] font-semibold">{t.daily}</span>
+                <Toggle on={me.remindDaily} onChange={(v) => patch({ remindDaily: v }, "daily")} label={t.daily} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={test} className="btn-primary flex h-10 items-center gap-2 rounded-xl px-4 text-[13px]"><Send size={15} /> {saved === "test" ? "Жөнөтүлдү ✓" : "Сыноо билдирүүсү"}</button>
-                <button onClick={unlink} className="h-10 rounded-xl border border-line-2 px-4 text-[13px] font-semibold text-muted hover:border-rose/50 hover:text-rose">Ажыратуу</button>
+                <button onClick={test} className="btn-primary flex h-10 items-center gap-2 rounded-xl px-4 text-[13px]"><Send size={15} /> {saved === "test" ? t.testSent : t.test}</button>
+                <button onClick={unlink} className="h-10 rounded-xl border border-line-2 px-4 text-[13px] font-semibold text-muted hover:border-rose/50 hover:text-rose">{t.unlink}</button>
               </div>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <button onClick={connect} className="btn-primary flex h-11 items-center justify-center gap-2 rounded-xl text-sm"><Send size={16} /> Telegram'ды туташтыруу</button>
+              <button onClick={connect} className="btn-primary flex h-11 items-center justify-center gap-2 rounded-xl text-sm"><Send size={16} /> {t.connect}</button>
               {waiting && (
                 <p className="text-center text-[13px] text-muted">
-                  Ботто <b>Start</b> баскычын басыңыз… <span className="pulse inline-block size-2 rounded-full bg-amber align-middle" />
-                  {link && <> Ачылбай калса: <a href={link} target="_blank" rel="noopener noreferrer" className="font-semibold text-amber hover:underline">шилтеме</a></>}
+                  {t.pressStart} <span className="pulse inline-block size-2 rounded-full bg-amber align-middle" />
+                  {link && <> {t.fallback} <a href={link} target="_blank" rel="noopener noreferrer" className="font-semibold text-amber hover:underline">{t.link}</a></>}
                 </p>
               )}
             </div>

@@ -3,15 +3,17 @@ import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Me } from "@/lib/types";
 import { Board, Chat, Doc, Gear, Logo, Out, Plus } from "./icons";
+import { useI18n } from "./I18n";
+import { LangSwitcher } from "./LangSwitcher";
 import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
-  { href: "/", label: "Такта", icon: Board },
-  { href: "/interview", label: "Маекке даярдануу", short: "Маек", icon: Chat },
-  { href: "/applications/new", label: "Вакансия кошуу", short: "Кошуу", icon: Plus, primary: true },
-  { href: "/resume", label: "Менин резюмем", short: "Резюме", icon: Doc },
-  { href: "/settings", label: "Жөндөөлөр", icon: Gear },
-];
+  { href: "/", key: "board", icon: Board },
+  { href: "/interview", key: "interview", short: "interviewShort", icon: Chat },
+  { href: "/applications/new", key: "add", short: "addShort", icon: Plus, primary: true },
+  { href: "/resume", key: "resume", short: "resumeShort", icon: Doc },
+  { href: "/settings", key: "settings", icon: Gear },
+] as const;
 
 function isActive(path: string, href: string) {
   const interview = path === "/interview" || path.endsWith("/interview");
@@ -22,6 +24,8 @@ function isActive(path: string, href: string) {
 
 export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offline"; children: React.ReactNode }) {
   const path = usePathname();
+  const { d } = useI18n();
+  const label = (k: string) => (d.nav as Record<string, string>)[k];
   const router = useRouter();
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -40,8 +44,8 @@ export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offli
           </span>
           JobPilot
         </NextLink>
-        <nav aria-label="Негизги меню" className="flex flex-col gap-0.5 text-sm font-medium">
-          {NAV.map(({ href, label, icon: Icon }) => {
+        <nav aria-label={d.nav.menu} className="flex flex-col gap-0.5 text-sm font-medium">
+          {NAV.map(({ href, key, icon: Icon }) => {
             const on = isActive(path, href);
             return (
               <NextLink
@@ -53,7 +57,7 @@ export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offli
                 }`}
               >
                 <Icon size={17} className={on ? "text-amber" : ""} />
-                {label}
+                {label(key)}
               </NextLink>
             );
           })}
@@ -62,10 +66,10 @@ export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offli
           <div className="glass-card flex flex-col gap-1.5 rounded-2xl p-3.5">
             <span className="flex items-center gap-2 text-[13px] font-semibold">
               <span className={`size-2 rounded-full ${aiMode === "llm" ? "bg-mint shadow-[0_0_10px_#4ade80]" : "bg-amber"}`} />
-              {aiMode === "llm" ? "AI туташкан" : "AI: офлайн режим"}
+              {aiMode === "llm" ? d.nav.aiOn : d.nav.aiOff}
             </span>
             <span className="text-xs leading-relaxed text-muted">
-              {aiMode === "llm" ? "Талдоо жана каттар тил модели менен жазылат." : "LLM_API_KEY жок: талдоо эрежелер менен иштейт."}
+              {aiMode === "llm" ? d.nav.aiOnHint : d.nav.aiOffHint}
             </span>
           </div>
           <div className="flex items-center gap-2.5 px-2 py-1.5">
@@ -75,10 +79,11 @@ export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offli
               <span className="truncate text-muted">{me.email}</span>
             </span>
           </div>
+          <LangSwitcher className="mx-1" />
           <div className="flex gap-2 px-1">
             <ThemeToggle />
             <button onClick={logout} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-line-2 bg-panel text-[13px] font-semibold text-ink-2 transition hover:text-ink">
-              <Out size={16} /> Чыгуу
+              <Out size={16} /> {d.nav.logout}
             </button>
           </div>
         </div>
@@ -91,27 +96,31 @@ export function Shell({ me, aiMode, children }: { me: Me; aiMode: "llm" | "offli
           JobPilot
         </NextLink>
         <div className="flex items-center gap-2">
+          <LangSwitcher className="w-[118px]" />
           <ThemeToggle />
-          <button onClick={logout} aria-label="Чыгуу" className="grid size-10 place-items-center rounded-xl border border-line-2 bg-panel text-ink-2"><Out size={17} /></button>
+          <button onClick={logout} aria-label={d.nav.logout} className="grid size-10 place-items-center rounded-xl border border-line-2 bg-panel text-ink-2"><Out size={17} /></button>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">{children}</main>
 
       {/* mobile tab bar */}
-      <nav aria-label="Негизги меню" className="side fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl border border-line-2 px-2 py-1.5 shadow-[0_20px_50px_rgba(0,0,0,.35)] lg:hidden" style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))" }}>
-        {NAV.map(({ href, label, short, icon: Icon, primary }) => {
+      <nav aria-label={d.nav.menu} className="side fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl border border-line-2 px-2 py-1.5 shadow-[0_20px_50px_rgba(0,0,0,.35)] lg:hidden" style={{ paddingBottom: "max(6px, env(safe-area-inset-bottom))" }}>
+        {NAV.map((item) => {
+          const { href, key, icon: Icon } = item;
+          const primary = "primary" in item && item.primary;
+          const short = "short" in item ? label(item.short) : label(key);
           const on = isActive(path, href);
           if (primary)
             return (
-              <NextLink key={href} href={href} aria-label={label} className="btn-primary -mt-6 grid size-14 place-items-center rounded-2xl">
+              <NextLink key={href} href={href} aria-label={label(key)} className="btn-primary -mt-6 grid size-14 place-items-center rounded-2xl">
                 <Icon size={24} />
               </NextLink>
             );
           return (
             <NextLink key={href} href={href} aria-current={on ? "page" : undefined} className={`flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold ${on ? "text-amber" : "text-muted"}`}>
               <Icon size={20} />
-              {short ?? label}
+              {short}
             </NextLink>
           );
         })}

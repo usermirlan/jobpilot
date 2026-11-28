@@ -1,3 +1,4 @@
+import type { Lang } from "../common/lang";
 import type { Analysis, RequirementCheck } from "../db/schema";
 
 /** Offline analyser: finds known skills in the vacancy and checks them against the resume. */
@@ -30,8 +31,8 @@ const SKILLS: { name: string; re: RegExp; group?: string }[] = [
   { name: "REST API", re: /\brest(ful)?\b/i },
   { name: "GraphQL", re: /\bgraphql\b/i },
   { name: "WebSocket", re: /\bweb ?sockets?\b/i },
-  { name: "Тесттер (pytest/jest)", re: /\b(pytest|jest|unit ?test|тест)/i },
-  { name: "Англис тили", re: /\benglish\b|англи/i },
+  { name: "Tests (pytest/jest)", re: /\b(pytest|jest|unit ?test|тест)/i },
+  { name: "English", re: /\benglish\b|англи/i },
 ];
 
 export function extractSkills(text: string) {
@@ -56,11 +57,49 @@ function proofLine(resume: string, re: RegExp) {
   return `${prefix}${from > 0 ? "…" : ""}${piece}…`.replace(/\s+/g, " ");
 }
 
-export function heuristicAnalysis(resume: string, description: string): Analysis {
+const SKILL_LABEL: Record<string, Record<Lang, string>> = {
+  "Tests (pytest/jest)": { ky: "Тесттер (pytest/jest)", ru: "Тесты (pytest/jest)", en: "Tests (pytest/jest)" },
+  English: { ky: "Англис тили", ru: "Английский язык", en: "English" },
+};
+export const skillLabel = (name: string, lang: Lang) => SKILL_LABEL[name]?.[lang] ?? name;
+
+const A = {
+  ky: {
+    related: "Жакын тажрыйба",
+    notInResume: "Резюмеде көрсөтүлгөн эмес",
+    tipPartial: (x: string) => `${x} боюнча жакын тажрыйбаңды резюмеде ачык жаз.`,
+    tipMissing: (x: string) => `${x} жок. Эгер аз да болсо колдонгон болсоң, долбоордун сүрөттөмөсүнө кош.`,
+    tipNumbers: "Ар бир долбоорго бир сан кош: тесттердин саны, колдонуучулар же ылдамдык.",
+    summary: (n: number, m: number, p: number) => `${n} талаптын ${m}и толук дал келет${p ? `, ${p}и жарым-жартылай` : ""}.`,
+    empty: "Вакансиядан белгилүү технологиялар табылган жок, текстти толугураак кой.",
+  },
+  ru: {
+    related: "Близкий опыт",
+    notInResume: "Не указано в резюме",
+    tipPartial: (x: string) => `Явно опишите в резюме близкий опыт по ${x}.`,
+    tipMissing: (x: string) => `Нет: ${x}. Если хоть немного использовали, добавьте в описание проекта.`,
+    tipNumbers: "Добавьте к каждому проекту цифру: число тестов, пользователей или скорость.",
+    summary: (n: number, m: number, p: number) => `Из ${n} требований полностью совпадает ${m}${p ? `, частично — ${p}` : ""}.`,
+    empty: "В вакансии не найдено известных технологий, вставьте текст полностью.",
+  },
+  en: {
+    related: "Related experience",
+    notInResume: "Not mentioned in the resume",
+    tipPartial: (x: string) => `Spell out your related experience with ${x} in the resume.`,
+    tipMissing: (x: string) => `Missing: ${x}. If you have used it even a little, add it to a project description.`,
+    tipNumbers: "Add one number to every project: tests, users or speed.",
+    summary: (n: number, m: number, p: number) => `${m} of ${n} requirements fully match${p ? `, ${p} partially` : ""}.`,
+    empty: "No known technologies found in the vacancy, paste the full text.",
+  },
+} satisfies Record<Lang, unknown>;
+
+export function heuristicAnalysis(resume: string, description: string, lang: Lang = "ky"): Analysis {
+  const t = A[lang];
   const skills = extractSkills(description);
   const requirements: RequirementCheck[] = skills.slice(0, 10).map((s) => {
+    const name = skillLabel(s.name, lang);
     const proof = proofLine(resume, s.re);
-    if (proof) return { name: s.name, status: "match", proof };
+    if (proof) return { name, status: "match", proof };
     // partial credit for close relatives
     const related: Record<string, RegExp> = {
       Kubernetes: /\bdocker\b/i, "CI/CD": /\bdocker\b|deploy|деплой/i, MySQL: /postgre/i, Flask: /fast ?api|django/i,
@@ -68,7 +107,7 @@ export function heuristicAnalysis(resume: string, description: string): Analysis
     };
     const rel = related[s.name];
     const relProof = rel ? proofLine(resume, rel) : "";
-    return relProof ? { name: s.name, status: "partial", proof: `Жакын тажрыйба: ${relProof}` } : { name: s.name, status: "missing", proof: "Резюмеде көрсөтүлгөн эмес" };
+    return relProof ? { name, status: "partial", proof: `${t.related}: ${relProof}` } : { name, status: "missing", proof: t.notInResume };
   });
   const score = requirements.length
     ? Math.round((requirements.reduce((a, r) => a + (r.status === "match" ? 1 : r.status === "partial" ? 0.5 : 0), 0) / requirements.length) * 100)
@@ -76,15 +115,13 @@ export function heuristicAnalysis(resume: string, description: string): Analysis
   const missing = requirements.filter((r) => r.status === "missing").map((r) => r.name);
   const partial = requirements.filter((r) => r.status === "partial").map((r) => r.name);
   const tips: string[] = [];
-  if (partial.length) tips.push(`${partial.join(", ")} боюнча жакын тажрыйбаңды резюмеде ачык жаз.`);
-  if (missing.length) tips.push(`${missing.slice(0, 3).join(", ")} жок. Эгер аз да болсо колдонгон болсоң, долбоордун сүрөттөмөсүнө кош.`);
-  tips.push("Ар бир долбоорго бир сан кош: тесттердин саны, колдонуучулар же ылдамдык.");
+  if (partial.length) tips.push(t.tipPartial(partial.join(", ")));
+  if (missing.length) tips.push(t.tipMissing(missing.slice(0, 3).join(", ")));
+  tips.push(t.tipNumbers);
   const matched = requirements.filter((r) => r.status === "match").length;
   return {
     match: score,
-    summary: requirements.length
-      ? `${requirements.length} талаптын ${matched}и толук дал келет${partial.length ? `, ${partial.length}и жарым-жартылай` : ""}.`
-      : "Вакансиядан белгилүү технологиялар табылган жок, текстти толугураак кой.",
+    summary: requirements.length ? t.summary(requirements.length, matched, partial.length) : t.empty,
     requirements,
     tips: tips.slice(0, 3),
   };
@@ -100,7 +137,7 @@ const LETTER = {
 };
 
 export function heuristicLetter(lang: "ky" | "ru" | "en", name: string, resume: string, role: string, company: string, description: string) {
-  const common = extractSkills(description).filter((s) => s.re.test(resume)).map((s) => s.name).slice(0, 5).join(", ");
+  const common = extractSkills(description).filter((s) => s.re.test(resume)).map((s) => skillLabel(s.name, lang)).slice(0, 5).join(", ");
   const lines = resume.split("\n").map((l) => l.trim()).filter((l) => l.length > 30);
   const projects = lines.filter((l) => /\s[—–-]\s/.test(l) && !/developer|разработчик|программист/i.test(l.split(/\s[—–-]\s/)[1] ?? ""));
   const ranked = projects.map((l) => ({ l, n: extractSkills(description).filter((sk) => sk.re.test(l)).length })).sort((a, b) => b.n - a.n);

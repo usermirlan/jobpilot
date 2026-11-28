@@ -3,6 +3,7 @@ import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { AiService } from "../ai/ai.service";
 import { DB, Db } from "../db/db.module";
 import { applications, events, letters, resumes, Stage, users } from "../db/schema";
+import type { Lang } from "../common/lang";
 import { CreateApplicationDto, LetterDto, UpdateApplicationDto } from "./dto";
 
 @Injectable()
@@ -34,14 +35,14 @@ export class ApplicationsService {
     return app;
   }
 
-  async create(userId: string, dto: CreateApplicationDto) {
+  async create(userId: string, dto: CreateApplicationDto, lang: Lang = "ky") {
     const stage = dto.stage ?? "saved";
     const [app] = await this.db
       .insert(applications)
       .values({ ...dto, description: dto.description ?? "", userId, stage, appliedAt: stage !== "saved" ? new Date() : null })
       .returning();
     await this.db.insert(events).values({ userId, applicationId: app.id, type: "created", meta: { stage } });
-    if (app.description.trim().length > 40) return this.analyze(userId, app.id);
+    if (app.description.trim().length > 40) return this.analyze(userId, app.id, lang);
     return app;
   }
 
@@ -70,9 +71,9 @@ export class ApplicationsService {
     return r?.content ?? "";
   }
 
-  async analyze(userId: string, id: string) {
+  async analyze(userId: string, id: string, lang: Lang = "ky") {
     const app = await this.get(userId, id);
-    const analysis = await this.ai.analyze(await this.resumeOf(userId), `${app.role}\n${app.description}`);
+    const analysis = await this.ai.analyze(await this.resumeOf(userId), `${app.role}\n${app.description}`, lang);
     const [updated] = await this.db
       .update(applications)
       .set({ analysis, match: analysis.match, updatedAt: new Date() })

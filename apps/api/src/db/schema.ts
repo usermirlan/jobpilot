@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   telegramLinkCode: varchar("telegram_link_code", { length: 40 }),
   remindDaily: boolean("remind_daily").notNull().default(true),
   digestSentOn: varchar("digest_sent_on", { length: 10 }),
+  lang: varchar("lang", { length: 2 }).notNull().default("ky"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

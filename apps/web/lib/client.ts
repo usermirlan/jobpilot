@@ -14,7 +14,7 @@ export async function call<T>(path: string, method = "GET", body?: unknown): Pro
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const m = (data as { message?: string | string[] }).message;
-    throw new ApiError(res.status, Array.isArray(m) ? m.join(", ") : m ?? "Ката кетти");
+    throw new ApiError(res.status, Array.isArray(m) ? m.join(", ") : m ?? `Error ${res.status}`);
   }
   return data as T;
 }

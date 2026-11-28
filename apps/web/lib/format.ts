@@ -1,6 +1,4 @@
-const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
-const MONTHS_SHORT = ["ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"];
-export const WEEKDAYS = ["Жекшемби", "Дүйшөмбү", "Шейшемби", "Шаршемби", "Бейшемби", "Жума", "Ишемби"];
+import { dictFor, type Lang } from "./i18n";
 
 /** Dates are always shown in the app's time zone, also when rendered on a UTC server (Vercel). */
 export const TZ = process.env.NEXT_PUBLIC_TZ ?? "Asia/Bishkek";
@@ -12,33 +10,40 @@ function zoned(d: Date) {
   return { y, m, day, time: `${p.hour}:${p.minute}`, dayNum: Date.UTC(y, m - 1, day) / 86_400_000, weekday: new Date(Date.UTC(y, m - 1, day)).getUTCDay() };
 }
 
-export function longDate(d = new Date()) {
+export function weekdayName(dateKey: string, lang: Lang) {
+  return dictFor(lang).date.weekdays[new Date(dateKey + "T12:00:00Z").getUTCDay()];
+}
+
+export function longDate(lang: Lang, d = new Date()) {
   const z = zoned(d);
-  return `${WEEKDAYS[z.weekday]} · ${z.day} ${MONTHS[z.m - 1]}`.toUpperCase();
+  const t = dictFor(lang).date;
+  return (lang === "en" ? `${t.weekdays[z.weekday]} · ${t.months[z.m - 1]} ${z.day}` : `${t.weekdays[z.weekday]} · ${z.day} ${t.months[z.m - 1]}`).toUpperCase();
 }
 
 function dayDiff(d: Date, now = new Date()) {
   return zoned(d).dayNum - zoned(now).dayNum;
 }
 
-export function whenLabel(iso: string) {
+export function whenLabel(iso: string, lang: Lang) {
+  const t = dictFor(lang).date;
   const d = new Date(iso);
   const diff = dayDiff(d);
   const z = zoned(d);
-  if (diff === 0) return `БҮГҮН · ${z.time}`;
-  if (diff === 1) return `ЭРТЕҢ · ${z.time}`;
-  if (diff === -1) return "КЕЧЭЭ";
-  return `${z.day}-${MONTHS_SHORT[z.m - 1]}`;
+  if (diff === 0) return `${t.today} · ${z.time}`;
+  if (diff === 1) return `${t.tomorrow} · ${z.time}`;
+  if (diff === -1) return t.yesterday;
+  return lang === "en" ? `${t.monthsShort[z.m - 1]} ${z.day}` : `${z.day}-${t.monthsShort[z.m - 1]}`;
 }
 
-export function ago(iso: string | null) {
+export function ago(iso: string | null, lang: Lang) {
   if (!iso) return "";
+  const t = dictFor(lang).date;
   const diff = -dayDiff(new Date(iso));
-  if (diff <= 0) return "бүгүн";
-  if (diff === 1) return "кечээ";
-  if (diff < 7) return `${diff} күн мурун`;
-  if (diff < 30) return `${Math.floor(diff / 7)} апта мурун`;
-  return `${Math.floor(diff / 30)} ай мурун`;
+  if (diff <= 0) return t.agoToday;
+  if (diff === 1) return t.agoYesterday;
+  if (diff < 7) return t.agoDays(diff);
+  if (diff < 30) return t.agoWeeks(Math.floor(diff / 7));
+  return t.agoMonths(Math.floor(diff / 30));
 }
 
 export function initials(name: string) {

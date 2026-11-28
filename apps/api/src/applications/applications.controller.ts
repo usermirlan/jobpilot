@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query
 import { ApiBearerAuth, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { JwtGuard } from "../auth/jwt.guard";
 import { AuthUser, CurrentUser } from "../common/current-user";
+import { Lang, ReqLang } from "../common/lang";
 import { STAGES, type Stage } from "../db/schema";
 import { ApplicationsService } from "./applications.service";
 import { CreateApplicationDto, LetterDto, UpdateApplicationDto } from "./dto";
@@ -21,8 +22,8 @@ export class ApplicationsController {
   }
 
   @Post()
-  create(@CurrentUser() u: AuthUser, @Body() dto: CreateApplicationDto) {
-    return this.apps.create(u.id, dto);
+  create(@CurrentUser() u: AuthUser, @Body() dto: CreateApplicationDto, @ReqLang() lang: Lang) {
+    return this.apps.create(u.id, dto, lang);
   }
 
   @Get(":id")
@@ -41,8 +42,8 @@ export class ApplicationsController {
   }
 
   @Post(":id/analyze")
-  analyze(@CurrentUser() u: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
-    return this.apps.analyze(u.id, id);
+  analyze(@CurrentUser() u: AuthUser, @Param("id", ParseUUIDPipe) id: string, @ReqLang() lang: Lang) {
+    return this.apps.analyze(u.id, id, lang);
   }
 
   @Post(":id/letters")

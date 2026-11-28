@@ -15,6 +15,13 @@
       "when": 1795855674773,
       "tag": "0001_interview_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795859081138,
+      "tag": "0002_user_lang",
+      "breakpoints": true
     }
   ]
 }

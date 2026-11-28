@@ -103,7 +103,7 @@ describe("Interview prep + Telegram (e2e)", () => {
     const { TelegramService } = await import("../src/telegram/telegram.service");
     const tg = app.get(TelegramService);
     await tg.handleUpdate({ update_id: 1, message: { chat: { id: 555 }, text: "/start wrong-code" } });
-    expect(String(sent.at(-1)!.body.text)).toContain("эскирип");
+    expect(String(sent.at(-1)!.body.text)).toContain("эскирген");
     await tg.handleUpdate({ update_id: 2, message: { chat: { id: 555 }, text: `/start ${link.body.code}` } });
     expect(sent.at(-1)!.body.chat_id).toBe("555");
     expect(String(sent.at(-1)!.body.text)).toContain("туташты");
@@ -139,6 +139,30 @@ describe("Interview prep + Telegram (e2e)", () => {
     await tg.tick(new Date(morning.getTime() + 60_000));
     const digests = sent.slice(n).filter((s) => String(s.body.text).includes("Кутман таң"));
     expect(digests).toHaveLength(1);
+  });
+
+  it("speaks the request language (x-lang) in offline AI output", async () => {
+    const ru = await http.post(`/api/applications/${appId}/analyze`).set({ ...auth(), "x-lang": "ru" }).expect(201);
+    expect(ru.body.analysis.summary).toMatch(/требований/);
+    const en = await http.post(`/api/applications`).set({ ...auth(), "x-lang": "en" })
+      .send({ company: "Acme", role: "Backend Developer", description: "We need Python, FastAPI, PostgreSQL and Kubernetes experience." }).expect(201);
+    expect(en.body.analysis.summary).toMatch(/requirements/);
+    const qs = await http.post(`/api/applications/${en.body.id}/questions`).set({ ...auth(), "x-lang": "en" }).expect(201);
+    const tech = qs.body.questions.find((q: { kind: string }) => q.kind === "tech");
+    expect(tech.hint).toMatch(/^Key concepts:/);
+    const fb = await http.patch(`/api/applications/${en.body.id}/questions/${tech.id}`).set({ ...auth(), "x-lang": "en" }).send({ answer: "Not sure." }).expect(200);
+    expect(fb.body.feedback.improve.join(" ")).toMatch(/too short/);
+  });
+
+  it("stores the UI language and uses it for Telegram", async () => {
+    const me = await http.patch("/api/auth/me").set(auth()).send({ lang: "ru" }).expect(200);
+    expect(me.body.lang).toBe("ru");
+    await http.patch("/api/auth/me").set(auth()).send({ lang: "de" }).expect(400);
+    const { TelegramService } = await import("../src/telegram/telegram.service");
+    const tg = app.get(TelegramService);
+    const n = sent.length;
+    await tg.handleUpdate({ update_id: 9, message: { chat: { id: 555 }, text: "/today" } });
+    expect(String(sent.slice(n).at(-1)!.body.text)).toContain("Доброе утро");
   });
 
   it("unlinks with /stop", async () => {

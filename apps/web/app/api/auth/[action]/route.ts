@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ action: st
     headers: { "content-type": "application/json" },
     body: await req.text(),
   }).catch(() => null);
-  if (!upstream) return NextResponse.json({ message: "API иштебей жатат. Backend'ди иштетиңиз." }, { status: 502 });
+  if (!upstream) return NextResponse.json({ message: "API is unreachable" }, { status: 502 });
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) return NextResponse.json(data, { status: upstream.status });
   const res = NextResponse.json({ user: data.user });
