@@ -17,6 +17,14 @@ const ky = {
     agoToday: "бүгүн", agoYesterday: "кечээ",
     agoDays: (n: number) => `${n} күн мурун`, agoWeeks: (n: number) => `${n} апта мурун`, agoMonths: (n: number) => `${n} ай мурун`,
   },
+  loader: {
+    page: ["Маршрут даярдалууда", "Арыздар жүктөлүүдө"],
+    wake: "Акысыз сервер ойгонуп жатат — биринчи жолу 30–60 секунд кетиши мүмкүн.",
+    letter: ["Вакансия окулууда…", "Тажрыйбаңыз дал келтирилүүдө…", "Кат жазылууда…"],
+    scan: ["Резюме окулууда…", "Талаптар салыштырылууда…", "Дал келүү эсептелүүдө…"],
+    questions: ["Вакансиядан темалар табылууда…", "Суроолор түзүлүүдө…"],
+    evaluate: ["Жоопуңуз окулууда…", "Баа эсептелүүдө…"],
+  },
   nav: {
     menu: "Негизги меню", board: "Такта", interview: "Маекке даярдануу", interviewShort: "Маек", add: "Вакансия кошуу", addShort: "Кошуу",
     resume: "Менин резюмем", resumeShort: "Резюме", settings: "Жөндөөлөр", logout: "Чыгуу", language: "Тил",
@@ -121,6 +129,14 @@ const ru: Dict = {
     agoToday: "сегодня", agoYesterday: "вчера",
     agoDays: (n) => `${n} дн. назад`, agoWeeks: (n) => `${n} нед. назад`, agoMonths: (n) => `${n} мес. назад`,
   },
+  loader: {
+    page: ["Прокладываем маршрут", "Загружаем отклики"],
+    wake: "Бесплатный сервер просыпается — первый заход может занять 30–60 секунд.",
+    letter: ["Читаем вакансию…", "Сопоставляем ваш опыт…", "Пишем письмо…"],
+    scan: ["Читаем резюме…", "Сверяем требования…", "Считаем совпадение…"],
+    questions: ["Ищем темы в вакансии…", "Составляем вопросы…"],
+    evaluate: ["Читаем ваш ответ…", "Считаем оценку…"],
+  },
   nav: {
     menu: "Главное меню", board: "Доска", interview: "Подготовка к интервью", interviewShort: "Интервью", add: "Добавить вакансию", addShort: "Добавить",
     resume: "Моё резюме", resumeShort: "Резюме", settings: "Настройки", logout: "Выйти", language: "Язык",
@@ -222,6 +238,14 @@ const en: Dict = {
     today: "TODAY", tomorrow: "TOMORROW", yesterday: "YESTERDAY",
     agoToday: "today", agoYesterday: "yesterday",
     agoDays: (n) => `${n} days ago`, agoWeeks: (n) => `${n} wk ago`, agoMonths: (n) => `${n} mo ago`,
+  },
+  loader: {
+    page: ["Plotting the route", "Loading your applications"],
+    wake: "The free server is waking up — the first visit can take 30–60 seconds.",
+    letter: ["Reading the vacancy…", "Matching your experience…", "Writing the letter…"],
+    scan: ["Reading your résumé…", "Checking the requirements…", "Scoring the match…"],
+    questions: ["Finding topics in the vacancy…", "Writing questions…"],
+    evaluate: ["Reading your answer…", "Working out the score…"],
   },
   nav: {
     menu: "Main menu", board: "Board", interview: "Interview prep", interviewShort: "Interview", add: "Add vacancy", addShort: "Add",

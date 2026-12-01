@@ -1,4 +1,5 @@
 "use client";
+import { GaugeLoader, QuestionsLoader } from "./AiLoaders";
 import NextLink from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/client";
@@ -108,7 +109,7 @@ function QuestionCard({ q, n, onSaved }: { q: Question; n: number; onSaved: (q: 
         </div>
         {err && <p role="alert" className="rounded-xl border border-rose/30 bg-rose/10 px-3 py-2 text-[13px] text-rose">{err}</p>}
       </div>
-      {busy && <div className="flex flex-col gap-2">{[90, 70, 80].map((w, i) => <span key={i} className="skeleton h-3 rounded" style={{ width: `${w}%` }} />)}</div>}
+      {busy && <GaugeLoader labels={d.loader.evaluate} />}
       {fb && tone && !busy && (
         <div className="flex flex-col gap-3 rounded-2xl border border-line bg-panel/60 p-4">
           <div className="flex items-center gap-3">
@@ -186,10 +187,12 @@ export function InterviewPrep({ app, initial, aiMode }: { app: AppFull; initial:
       {qs.length === 0 ? (
         <div className="spin-border rise rounded-[22px] p-[1.5px]">
           <div className="ai-panel flex flex-col items-center gap-4 rounded-[21px] px-6 py-14 text-center">
+            {busy ? <QuestionsLoader labels={d.loader.questions} /> : <>
             <Spark size={34} className="text-pink" />
             <p className="text-xl font-bold">{t.startTitle}</p>
             <p className="max-w-md text-sm text-muted">{t.startText}</p>
-            <button onClick={generate} disabled={busy} className="btn-primary flex h-12 items-center gap-2 rounded-xl px-6 text-[15px]"><Spark size={18} /> {busy ? t.generating : t.generate}</button>
+            <button onClick={generate} disabled={busy} className="btn-primary flex h-12 items-center gap-2 rounded-xl px-6 text-[15px]"><Spark size={18} /> {t.generate}</button>
+            </>}
           </div>
         </div>
       ) : (

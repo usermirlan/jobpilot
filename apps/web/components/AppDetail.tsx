@@ -1,4 +1,5 @@
 "use client";
+import { ScanLoader, WritingLoader } from "./AiLoaders";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -132,7 +133,9 @@ export function AppDetail({ initial }: { initial: AppFull }) {
             <h2 id="an-h" className="text-[15px] font-semibold">{t.ai}</h2>
             {a && <button onClick={analyze} disabled={!!busy} className="flex items-center gap-1.5 rounded-lg border border-line-2 px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:text-ink"><Refresh size={14} className={busy === "analyze" ? "animate-spin" : ""} /> {t.reanalyze}</button>}
           </div>
-          {!a ? (
+          {busy === "analyze" ? (
+            <ScanLoader labels={d.loader.scan} chips={a?.requirements.map((r) => r.name.split(/[\s,(/]/)[0]).filter((x) => x.length > 1 && x.length < 14)} />
+          ) : !a ? (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line-2 px-6 py-10 text-center">
               <Spark size={28} className="text-pink" />
               <p className="max-w-sm text-sm text-muted">{app.description.trim().length > 40 ? t.notAnalyzed : t.needText}</p>
@@ -203,7 +206,7 @@ export function AppDetail({ initial }: { initial: AppFull }) {
               <button onClick={write} disabled={!!busy} className="btn-primary flex h-11 items-center justify-center gap-2 rounded-xl text-sm">
                 <Spark size={16} /> {busy === "letter" ? t.writing : letter ? t.writeNew : t.write}
               </button>
-              {busy === "letter" && <div className="flex flex-col gap-2">{[92, 100, 84, 96, 60].map((w, i) => <span key={i} className="skeleton h-3 rounded" style={{ width: `${w}%` }} />)}</div>}
+              {busy === "letter" && <WritingLoader labels={d.loader.letter} />}
               {letter && busy !== "letter" && (
                 <div className="flex flex-col gap-2">
                   <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={12} className="field resize-y text-[13.5px] leading-relaxed" aria-label={t.letterAria} />

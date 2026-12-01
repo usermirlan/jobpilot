@@ -1,4 +1,5 @@
 "use client";
+import { ScanLoader } from "./AiLoaders";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -77,7 +78,7 @@ export function NewApplication() {
             <Spark size={18} />
             {busy ? STEPS[analyses ? step : 0] : analyses ? t.saveAnalyze : t.save}
           </button>
-          <p className="text-center text-xs text-muted">{analyses ? t.hintAuto : t.hintShort}</p>
+          {busy && analyses ? <ScanLoader labels={d.loader.scan} /> : <p className="text-center text-xs text-muted">{analyses ? t.hintAuto : t.hintShort}</p>}
         </div>
       </form>
     </div>
